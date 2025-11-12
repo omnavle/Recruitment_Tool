@@ -1,0 +1,129 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Recruitment Tool - Demo</title>
+  <style>
+    body{font-family: Arial, sans-serif; max-width:900px;margin:20px auto;padding:10px;}
+    header{display:flex;justify-content:space-between;align-items:center;}
+    .card{border:1px solid #ddd;padding:12px;margin:8px 0;border-radius:8px;}
+    input,textarea,select{width:100%;padding:8px;margin:6px 0;border:1px solid #ccc;border-radius:4px;}
+    button{padding:8px 12px;border:none;border-radius:6px;cursor:pointer;background:#2b6cb0;color:white;}
+    .row{display:flex;gap:8px;}
+    .col{flex:1;}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Recruitment Tool (Demo)</h1>
+    <div>Local demo</div>
+  </header>
+
+  <section class="card" id="add-candidate">
+    <h3>Add Candidate</h3>
+    <input id="c_name" placeholder="Full name"/>
+    <input id="c_email" placeholder="Email"/>
+    <input id="c_phone" placeholder="Phone"/>
+    <input id="c_source" placeholder="Source (LinkedIn/referral)"/>
+    <textarea id="c_resume" placeholder="Paste resume text (optional)"></textarea>
+    <button onclick="addCandidate()">Add Candidate</button>
+    <div id="add-candidate-msg"></div>
+  </section>
+
+  <section class="card" id="add-job">
+    <h3>Add Job</h3>
+    <input id="j_title" placeholder="Job title"/>
+    <input id="j_dept" placeholder="Department"/>
+    <textarea id="j_desc" placeholder="Job description"></textarea>
+    <button onclick="addJob()">Add Job</button>
+    <div id="add-job-msg"></div>
+  </section>
+
+  <section class="card" id="quick-actions">
+    <h3>Quick Actions</h3>
+    <div class="row">
+      <div class="col">
+        <label>Candidate</label>
+        <select id="sel_candidate"></select>
+      </div>
+      <div class="col">
+        <label>Job</label>
+        <select id="sel_job"></select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="col"><button onclick="linkApplication()">Create Application</button></div>
+      <div class="col"><button onclick="scheduleInterview()">Schedule Interview</button></div>
+    </div>
+    <div id="quick-msg"></div>
+  </section>
+
+  <section class="card" id="lists">
+    <h3>Lists (Candidates / Jobs / Applications / Interviews)</h3>
+    <div id="candidates_list"></div>
+    <div id="jobs_list"></div>
+    <div id="applications_list"></div>
+    <div id="interviews_list"></div>
+  </section>
+
+  <script>
+    const API = 'http://localhost:4000/api';
+
+    async function fetchJSON(url, opts){ const r = await fetch(url, opts); return await r.json(); }
+
+    async function refreshAll(){
+      const c = await fetchJSON(API + '/candidates');
+      const j = await fetchJSON(API + '/jobs');
+      const a = await fetchJSON(API + '/applications');
+      const i = await fetchJSON(API + '/interviews');
+
+      const selC = document.getElementById('sel_candidate'); selC.innerHTML = '';
+      c.forEach(x=>{ const o=document.createElement('option'); o.value=x.id; o.textContent = x.name + ' ('+ (x.email||'') +')'; selC.appendChild(o); });
+      const selJ = document.getElementById('sel_job'); selJ.innerHTML='';
+      j.forEach(x=>{ const o=document.createElement('option'); o.value=x.id; o.textContent = x.title; selJ.appendChild(o); });
+
+      document.getElementById('candidates_list').innerHTML = '<h4>Candidates</h4>' + c.map(x=>'<div>'+x.id+'. '+x.name+' - '+(x.email||'')+'</div>').join('');
+      document.getElementById('jobs_list').innerHTML = '<h4>Jobs</h4>' + j.map(x=>'<div>'+x.id+'. '+x.title+' ('+x.department+')</div>').join('');
+      document.getElementById('applications_list').innerHTML = '<h4>Applications</h4>' + a.map(x=>'<div>'+x.id+'. '+x.candidate_name+' -> '+x.job_title+' ['+x.status+']</div>').join('');
+      document.getElementById('interviews_list').innerHTML = '<h4>Interviews</h4>' + i.map(x=>'<div>'+x.id+'. '+x.candidate_name+' | '+x.job_title+' | '+(new Date(x.interview_time||'')).toLocaleString()+'</div>').join('');
+    }
+
+    async function addCandidate(){
+      const payload = { name:document.getElementById('c_name').value, email:document.getElementById('c_email').value, phone:document.getElementById('c_phone').value, source:document.getElementById('c_source').value, resume_text:document.getElementById('c_resume').value };
+      const r = await fetchJSON(API + '/candidates', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+      document.getElementById('add-candidate-msg').textContent = 'Added: '+(r.name||r.error||JSON.stringify(r));
+      refreshAll();
+    }
+
+    async function addJob(){
+      const payload = { title:document.getElementById('j_title').value, department:document.getElementById('j_dept').value, description:document.getElementById('j_desc').value };
+      const r = await fetchJSON(API + '/jobs', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+      document.getElementById('add-job-msg').textContent = 'Added: '+(r.title||r.error||JSON.stringify(r));
+      refreshAll();
+    }
+
+    async function linkApplication(){
+      const cid = document.getElementById('sel_candidate').value;
+      const jid = document.getElementById('sel_job').value;
+      const payload = { candidate_id: cid, job_id: jid, status: 'Applied', notes: '' };
+      const r = await fetchJSON(API + '/applications', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+      document.getElementById('quick-msg').textContent = 'Application created: '+(r.id||r.error||'');
+      refreshAll();
+    }
+
+    async function scheduleInterview(){
+      const appList = await fetchJSON(API + '/applications');
+      if(!appList.length){ alert('No applications yet'); return; }
+      const application_id = appList[0].id;
+      const interview_time = new Date(Date.now()+24*3600*1000).toISOString();
+      const payload = { application_id, interview_time, interviewer: 'HR Team', mode: 'Video', notes: 'Initial screen' };
+      const r = await fetchJSON(API + '/interviews', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+      document.getElementById('quick-msg').textContent = 'Interview scheduled id '+(r.id||r.error||'');
+      refreshAll();
+    }
+
+    // init
+    refreshAll();
+  </script>
+</body>
+</html>

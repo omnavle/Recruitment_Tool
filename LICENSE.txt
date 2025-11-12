@@ -1,0 +1,1 @@
+MIT License - Demo code for recruitment tool

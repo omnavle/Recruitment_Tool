@@ -1,0 +1,30 @@
+Recruitment Accelerator - RELEASE NOTES & Run Steps
+
+Prereqs:
+- Node.js (v16+), npm
+- No other DB required
+
+Server:
+1. Open terminal
+2. cd server
+3. npm install
+4. npm run init-db
+5. npm start
+Server default: http://localhost:4000
+
+Client:
+- Open client/index.html in your browser.
+- The static client talks to the server at http://localhost:4000
+
+Optional:
+- To run client via a static server: `npx http-server client -p 3000`
+- To reset DB: delete server/db.sqlite and run npm run init-db again
+
+Project structure:
+- /server: index.js, init_db.js, package.json, db.sqlite (created at runtime)
+- /client: index.html (static demo UI)
+- CONCEPT_NOTE.md, RELEASE_NOTES.txt
+
+Notes:
+- This demo intentionally minimizes third-party integrations: only npm packages for a local server and SQLite.
+- Extend: Add authentication, scheduling UI, CSV import, Dockerfile.
